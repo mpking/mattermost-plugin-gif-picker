@@ -1,0 +1,149 @@
+{
+    "id": "mattermost-gif-picker",
+    "name": "GIF Picker",
+    "description": "Discord-style GIF picker for Mattermost using GIPHY.",
+    "version": "0.1.1",
+    "homepage_url": "https://github.com/mpking/mattermost-plugin-gif-picker",
+    "support_url": "https://github.com/mpking/mattermost-plugin-gif-picker/issues",
+    "icon_path": "assets/icon.svg",
+    "min_server_version": "12.2.0",
+    "server": {
+        "executables": {
+            "linux-amd64": "server/dist/plugin-linux-amd64",
+            "linux-arm64": "server/dist/plugin-linux-arm64",
+            "darwin-amd64": "server/dist/plugin-darwin-amd64",
+            "darwin-arm64": "server/dist/plugin-darwin-arm64",
+            "windows-amd64": "server/dist/plugin-windows-amd64.exe"
+        }
+    },
+    "webapp": {
+        "bundle_path": "webapp/dist/main.js"
+    },
+    "settings_schema": {
+        "header": "Configure GIPHY and picker behavior.",
+        "footer": "Get a GIPHY API key at https://developers.giphy.com/dashboard/ and enter it above.",
+        "settings": [
+            {
+                "key": "GiphyAPIKey",
+                "display_name": "GIPHY API Key:",
+                "type": "text",
+                "secret": true,
+                "help_text": "API key used for server-side and browser-side GIPHY requests.",
+                "placeholder": "",
+                "default": ""
+            },
+            {
+                "key": "Rating",
+                "display_name": "Content rating:",
+                "type": "dropdown",
+                "help_text": "GIPHY content rating filter.",
+                "default": "g",
+                "options": [
+                    {
+                        "display_name": "G",
+                        "value": "g"
+                    },
+                    {
+                        "display_name": "PG",
+                        "value": "pg"
+                    },
+                    {
+                        "display_name": "PG-13",
+                        "value": "pg-13"
+                    },
+                    {
+                        "display_name": "R",
+                        "value": "r"
+                    },
+                    {
+                        "display_name": "No rating filter",
+                        "value": "none"
+                    }
+                ]
+            },
+            {
+                "key": "Language",
+                "display_name": "Language:",
+                "type": "dropdown",
+                "help_text": "Language used for GIPHY search results.",
+                "default": "en",
+                "options": [
+                    {
+                        "display_name": "English",
+                        "value": "en"
+                    },
+                    {
+                        "display_name": "Spanish",
+                        "value": "es"
+                    },
+                    {
+                        "display_name": "French",
+                        "value": "fr"
+                    },
+                    {
+                        "display_name": "German",
+                        "value": "de"
+                    },
+                    {
+                        "display_name": "Portuguese",
+                        "value": "pt"
+                    },
+                    {
+                        "display_name": "Italian",
+                        "value": "it"
+                    },
+                    {
+                        "display_name": "Japanese",
+                        "value": "ja"
+                    },
+                    {
+                        "display_name": "Chinese",
+                        "value": "zh"
+                    },
+                    {
+                        "display_name": "Korean",
+                        "value": "ko"
+                    }
+                ]
+            },
+            {
+                "key": "PostRendition",
+                "display_name": "Posted GIF size:",
+                "type": "dropdown",
+                "help_text": "Rendition used for the GIF inserted into the message. downsized_large is high quality and under 8 MB.",
+                "default": "downsized_large",
+                "options": [
+                    {
+                        "display_name": "High quality (under 8 MB)",
+                        "value": "downsized_large"
+                    },
+                    {
+                        "display_name": "Medium (under 2 MB)",
+                        "value": "downsized"
+                    },
+                    {
+                        "display_name": "Original upload",
+                        "value": "original"
+                    }
+                ]
+            },
+            {
+                "key": "PreviewRendition",
+                "display_name": "Grid preview size:",
+                "type": "dropdown",
+                "help_text": "Animated rendition used for thumbnails in the picker grid.",
+                "default": "fixed_width_small",
+                "options": [
+                    {
+                        "display_name": "Small (100px wide)",
+                        "value": "fixed_width_small"
+                    },
+                    {
+                        "display_name": "Medium (200px wide)",
+                        "value": "fixed_width"
+                    }
+                ]
+            }
+        ]
+    }
+}

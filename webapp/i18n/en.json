@@ -1,0 +1,20 @@
+{
+  "gifPicker.attribution": "Powered by GIPHY",
+  "gifPicker.button.label": "Open GIF picker",
+  "gifPicker.button.title": "GIF picker",
+  "gifPicker.configError": "Couldn't load GIF settings.",
+  "gifPicker.dialog.label": "GIF picker",
+  "gifPicker.empty": "No GIFs found",
+  "gifPicker.emptyFor": "No GIFs found for \"{query}\"",
+  "gifPicker.error": "Couldn't load GIFs.",
+  "gifPicker.item.label": "Select {title}",
+  "gifPicker.loadMore": "Load more",
+  "gifPicker.loadMoreError": "Couldn't load more GIFs.",
+  "gifPicker.loading": "Loading GIFs",
+  "gifPicker.loadingMore": "Loading more GIFs…",
+  "gifPicker.notConfigured": "GIPHY is not configured. Ask a Mattermost administrator to add the API key.",
+  "gifPicker.rateLimited": "GIPHY rate limit reached. Try again in a moment.",
+  "gifPicker.retry": "Try again",
+  "gifPicker.search.label": "Search GIPHY",
+  "gifPicker.search.placeholder": "Search GIPHY"
+}

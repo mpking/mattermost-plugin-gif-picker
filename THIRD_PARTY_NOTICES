@@ -1,0 +1,22 @@
+# Third-party notices
+
+This plugin is distributed under the Apache License, Version 2.0 (see `LICENSE`). The following third-party projects and marks are acknowledged.
+
+## Mattermost plugin starter template
+
+- Repository: <https://github.com/mattermost/mattermost-plugin-starter-template>
+- Reference commit: `a812869362d1e3198d0fb9eb7f5eba23d8b52e5a`
+- License: Apache License 2.0 (<https://github.com/mattermost/mattermost-plugin-starter-template/blob/a812869362d1e3198d0fb9eb7f5eba23d8b52e5a/LICENSE>)
+- Use: base project scaffold, including the Makefile and build tooling (`build/manifest`, `build/pluginctl`), plugin server boilerplate, and webapp tooling/configuration (webpack, TypeScript, Babel, ESLint, Jest). Adapted and extended for this plugin.
+
+## moussetc/mattermost-plugin-giphy
+
+- Repository: <https://github.com/moussetc/mattermost-plugin-giphy>
+- Reference commit: `a4ccaf12e692f16dcfaef3999648525f28c779eb`
+- License: Apache License 2.0 (<https://github.com/moussetc/mattermost-plugin-giphy/blob/a4ccaf12e692f16dcfaef3999648525f28c779eb/LICENSE>)
+- Use: reference design for GIPHY API client and plugin configuration patterns in `server/giphy` and `server/configuration.go`. This plugin's GIPHY client/configuration code was implemented for this repository using that project as a design reference; no standalone vendored copy of the upstream project is included. Attribution is retained for any reused or adapted code, and the reference commit above is recorded for traceability.
+
+## GIPHY
+
+- GIPHY API and developer dashboard: <https://developers.giphy.com/dashboard/>
+- `public/powered-by-giphy.png` contains the GIPHY attribution mark used in the web panel and mobile Blocks picker. "GIPHY" and "Powered by GIPHY" are trademarks of GIPHY, Inc. Use of the GIPHY API is subject to GIPHY's API terms. This plugin is not affiliated with or endorsed by GIPHY.
