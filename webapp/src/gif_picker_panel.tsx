@@ -10,13 +10,14 @@ import {
     PANEL_WIDTH_PX,
     SCROLL_LOAD_THRESHOLD_PX,
 } from './constants';
-import type {GifItem} from './giphy';
+import type {GifItem} from './provider';
 import './gif_picker.css';
 
 export type ConfigStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type GifStatus = 'idle' | 'loading' | 'success' | 'error' | 'rate_limited';
 
 export type GifPickerPanelProps = {
+    provider: 'GIPHY' | 'KLIPY';
     anchorRef: RefObject<HTMLElement>;
     query: string;
     activeQuery: string;
@@ -71,6 +72,7 @@ function computePanelStyle(anchor: HTMLElement): CSSProperties {
 }
 
 export default function GifPickerPanel({
+    provider,
     anchorRef,
     query,
     activeQuery,
@@ -285,8 +287,8 @@ export default function GifPickerPanel({
     } else if (showRateLimited) {
         errorText = intl.formatMessage({
             id: 'gifPicker.rateLimited',
-            defaultMessage: 'GIPHY rate limit reached. Try again in a moment.',
-        });
+            defaultMessage: '{provider} rate limit reached. Try again in a moment.',
+        }, {provider});
         retryAction = onRetry;
     } else if (showGifError) {
         errorText = errorMessage ?? intl.formatMessage({id: 'gifPicker.error', defaultMessage: 'Couldn\'t load GIFs.'});
@@ -309,8 +311,8 @@ export default function GifPickerPanel({
                         className='gif-picker-panel__input'
                         type='search'
                         value={query}
-                        placeholder={intl.formatMessage({id: 'gifPicker.search.placeholder', defaultMessage: 'Search GIPHY'})}
-                        aria-label={intl.formatMessage({id: 'gifPicker.search.label', defaultMessage: 'Search GIPHY'})}
+                        placeholder={intl.formatMessage({id: 'gifPicker.search.placeholder', defaultMessage: 'Search {provider}'}, {provider})}
+                        aria-label={intl.formatMessage({id: 'gifPicker.search.label', defaultMessage: 'Search {provider}'}, {provider})}
                         onChange={(event) => onQueryChange(event.target.value)}
                         onKeyDown={handleInputKeyDown}
                         autoComplete='off'
@@ -382,7 +384,7 @@ export default function GifPickerPanel({
                         >
                             {items.map((item, index) => (
                                 <button
-                                    key={item.id || item.postUrl}
+                                    key={provider === 'KLIPY' ? `${item.id}-${index}` : item.id || item.postUrl}
                                     ref={(element) => {
                                         itemRefs.current[index] = element;
                                     }}
@@ -451,12 +453,16 @@ export default function GifPickerPanel({
                 )}
             </div>
             <footer className='gif-picker-panel__footer'>
-                <img
-                    className='gif-picker-attribution'
-                    src={GIPHY_ATTRIBUTION_URL}
-                    alt={intl.formatMessage({id: 'gifPicker.attribution', defaultMessage: 'Powered by GIPHY'})}
-                    draggable={false}
-                />
+                {provider === 'KLIPY' ? (
+                    <span>{intl.formatMessage({id: 'gifPicker.klipyAttribution', defaultMessage: 'Powered by KLIPY'})}</span>
+                ) : (
+                    <img
+                        className='gif-picker-attribution'
+                        src={GIPHY_ATTRIBUTION_URL}
+                        alt={intl.formatMessage({id: 'gifPicker.attribution', defaultMessage: 'Powered by GIPHY'})}
+                        draggable={false}
+                    />
+                )}
             </footer>
         </div>
     );

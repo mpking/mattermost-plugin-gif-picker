@@ -1,8 +1,8 @@
 {
     "id": "mattermost-gif-picker",
     "name": "GIF Picker",
-    "description": "Discord-style GIF picker for Mattermost using GIPHY.",
-    "version": "0.1.1",
+    "description": "Search and share GIFs in Mattermost with GIPHY or KLIPY.",
+    "version": "0.2.0-rc1",
     "homepage_url": "https://github.com/mpking/mattermost-plugin-gif-picker",
     "support_url": "https://github.com/mpking/mattermost-plugin-gif-picker/issues",
     "icon_path": "assets/icon.svg",
@@ -20,9 +20,26 @@
         "bundle_path": "webapp/dist/main.js"
     },
     "settings_schema": {
-        "header": "Configure GIPHY and picker behavior.",
-        "footer": "Get a GIPHY API key at https://developers.giphy.com/dashboard/ and enter it above.",
+        "header": "Choose a web and desktop provider. Mobile and server-side commands use GIPHY.",
+        "footer": "Browser clients receive the selected provider key. Use KLIPY only with direct media delivery or written approval for proxying.",
         "settings": [
+            {
+                "key": "Provider",
+                "display_name": "Web and desktop provider:",
+                "type": "dropdown",
+                "help_text": "Select one GIF provider. Switching providers takes effect when the picker reopens.",
+                "default": "giphy",
+                "options": [
+                    {
+                        "display_name": "GIPHY",
+                        "value": "giphy"
+                    },
+                    {
+                        "display_name": "KLIPY",
+                        "value": "klipy"
+                    }
+                ]
+            },
             {
                 "key": "GiphyAPIKey",
                 "display_name": "GIPHY API Key:",
@@ -33,8 +50,42 @@
                 "default": ""
             },
             {
+                "key": "KlipyAPIKey",
+                "display_name": "KLIPY App Key:",
+                "type": "text",
+                "secret": true,
+                "help_text": "Create a key at https://partner.klipy.com/ for direct browser requests.",
+                "placeholder": "",
+                "default": ""
+            },
+            {
+                "key": "KlipyFilter",
+                "display_name": "KLIPY content filter:",
+                "type": "dropdown",
+                "help_text": "Content filter requested from KLIPY. Configure additional restrictions in the KLIPY Partner Panel.",
+                "default": "high",
+                "options": [
+                    {
+                        "display_name": "HIGH",
+                        "value": "high"
+                    },
+                    {
+                        "display_name": "MEDIUM",
+                        "value": "medium"
+                    },
+                    {
+                        "display_name": "LOW",
+                        "value": "low"
+                    },
+                    {
+                        "display_name": "OFF",
+                        "value": "off"
+                    }
+                ]
+            },
+            {
                 "key": "Rating",
-                "display_name": "Content rating:",
+                "display_name": "GIPHY content rating:",
                 "type": "dropdown",
                 "help_text": "GIPHY content rating filter.",
                 "default": "g",
@@ -65,7 +116,7 @@
                 "key": "Language",
                 "display_name": "Language:",
                 "type": "dropdown",
-                "help_text": "Language used for GIPHY search results.",
+                "help_text": "Search language. KLIPY uses a corresponding regional locale.",
                 "default": "en",
                 "options": [
                     {
@@ -110,7 +161,7 @@
                 "key": "PostRendition",
                 "display_name": "Posted GIF size:",
                 "type": "dropdown",
-                "help_text": "Rendition used for the GIF inserted into the message. downsized_large is high quality and under 8 MB.",
+                "help_text": "GIPHY uses the selected rendition. KLIPY uses HD for high quality or original, and MD for medium.",
                 "default": "downsized_large",
                 "options": [
                     {
@@ -131,7 +182,7 @@
                 "key": "PreviewRendition",
                 "display_name": "Grid preview size:",
                 "type": "dropdown",
-                "help_text": "Animated rendition used for thumbnails in the picker grid.",
+                "help_text": "GIPHY uses fixed-width thumbnails. KLIPY uses SM or MD previews.",
                 "default": "fixed_width_small",
                 "options": [
                     {

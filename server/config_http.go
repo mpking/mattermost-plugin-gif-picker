@@ -17,7 +17,8 @@ type configResponse struct {
 }
 
 type errorResponse struct {
-	Error string `json:"error"`
+	Error    string `json:"error"`
+	Provider string `json:"provider,omitempty"`
 }
 
 func (p *Plugin) handleConfig(w http.ResponseWriter, r *http.Request) {
@@ -35,15 +36,23 @@ func (p *Plugin) handleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cfg := p.getConfiguration()
-	if cfg.GiphyAPIKey == "" {
-		writeJSON(w, http.StatusServiceUnavailable, errorResponse{Error: "not_configured"})
+	provider, key, filter := "giphy", cfg.GiphyAPIKey, cfg.Rating
+	if cfg.Provider == "klipy" {
+		provider, key, filter = "klipy", cfg.KlipyAPIKey, cfg.KlipyFilter
+	}
+	if key == "" {
+		body := errorResponse{Error: "not_configured"}
+		if provider == "klipy" {
+			body.Provider = provider
+		}
+		writeJSON(w, http.StatusServiceUnavailable, body)
 		return
 	}
 
 	writeJSON(w, http.StatusOK, configResponse{
-		Provider:         "giphy",
-		APIKey:           cfg.GiphyAPIKey,
-		Rating:           cfg.Rating,
+		Provider:         provider,
+		APIKey:           key,
+		Rating:           filter,
 		Language:         cfg.Language,
 		PreviewRendition: cfg.PreviewRendition,
 		PostRendition:    cfg.PostRendition,

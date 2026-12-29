@@ -10,7 +10,7 @@ export type GifItem = {
 };
 
 export type PickerConfig = {
-    provider: string;
+    provider: 'giphy' | 'klipy';
     apiKey: string;
     rating: string;
     language: string;
@@ -25,15 +25,15 @@ export type GifPage = {
     nextOffset: number;
 };
 
-export type GiphyErrorKind = 'not_configured' | 'rate_limited' | 'network' | 'upstream' | 'invalid_response';
+export type GifErrorKind = 'not_configured' | 'rate_limited' | 'network' | 'upstream' | 'invalid_response';
 
-export class GiphyRequestError extends Error {
-    readonly kind: GiphyErrorKind;
+export class GifRequestError extends Error {
+    readonly kind: GifErrorKind;
     readonly status?: number;
 
-    constructor(kind: GiphyErrorKind, message: string, status?: number) {
+    constructor(kind: GifErrorKind, message: string, status?: number, readonly provider?: PickerConfig['provider']) {
         super(message);
-        this.name = 'GiphyRequestError';
+        this.name = 'GifRequestError';
         this.kind = kind;
         this.status = status;
     }
@@ -169,16 +169,20 @@ export function isAbortError(error: unknown): boolean {
 
 function normalizePickerConfig(raw: unknown): PickerConfig {
     if (!isRecord(raw)) {
-        throw new GiphyRequestError('invalid_response', 'GIPHY configuration response was invalid.');
+        throw new GifRequestError('invalid_response', 'GIF configuration response was invalid.');
     }
 
     const apiKey = asNonEmptyString(raw.apiKey);
     if (!apiKey) {
-        throw new GiphyRequestError('not_configured', 'GIPHY is not configured.');
+        throw new GifRequestError('not_configured', 'GIF search is not configured.');
     }
 
+    const provider = asNonEmptyString(raw.provider) ?? DEFAULT_PROVIDER;
+    if (provider !== 'giphy' && provider !== 'klipy') {
+        throw new GifRequestError('invalid_response', 'Unknown GIF provider.');
+    }
     return {
-        provider: asNonEmptyString(raw.provider) ?? DEFAULT_PROVIDER,
+        provider,
         apiKey,
         rating: asNonEmptyString(raw.rating) ?? DEFAULT_RATING,
         language: asNonEmptyString(raw.language) ?? DEFAULT_LANGUAGE,
@@ -202,7 +206,7 @@ async function withTimeout<T>(signal: AbortSignal | undefined, request: (current
         return await request(controller.signal);
     } catch (error) {
         if (controller.signal.aborted && !signal?.aborted) {
-            throw new GiphyRequestError('network', 'Request timed out.');
+            throw new GifRequestError('network', 'Request timed out.');
         }
         throw error;
     } finally {
@@ -228,7 +232,7 @@ async function requestPickerConfig(signal: AbortSignal): Promise<PickerConfig> {
         if (isAbortError(error)) {
             throw error;
         }
-        throw new GiphyRequestError('network', 'Could not reach the plugin configuration endpoint.');
+        throw new GifRequestError('network', 'Could not reach the plugin configuration endpoint.');
     }
 
     let body: unknown;
@@ -244,13 +248,14 @@ async function requestPickerConfig(signal: AbortSignal): Promise<PickerConfig> {
     if (response.status === 503) {
         const errorCode = isRecord(body) ? body.error : undefined;
         if (errorCode === 'not_configured') {
-            throw new GiphyRequestError('not_configured', 'GIPHY is not configured.', 503);
+            const provider = isRecord(body) && body.provider === 'klipy' ? 'klipy' : 'giphy';
+            throw new GifRequestError('not_configured', 'GIF search is not configured.', 503, provider);
         }
-        throw new GiphyRequestError('upstream', 'GIPHY is unavailable.', 503);
+        throw new GifRequestError('upstream', 'GIF search is unavailable.', 503);
     }
 
     if (!response.ok) {
-        throw new GiphyRequestError('upstream', `GIPHY configuration request failed (${response.status}).`, response.status);
+        throw new GifRequestError('upstream', `GIF configuration request failed (${response.status}).`, response.status);
     }
 
     return normalizePickerConfig(body);
@@ -277,18 +282,70 @@ function buildGiphyUrl(config: PickerConfig, query: string, offset: number, limi
     return `${GIPHY_BASE_URL}/${endpoint}?${params.toString()}`;
 }
 
+function buildKlipyUrl(config: PickerConfig, query: string, offset: number, limit: number): string {
+    const endpoint = query.trim() ? 'search' : 'trending';
+    const locale = new Intl.Locale(config.language).maximize();
+    const params = new URLSearchParams({
+        page: String(1 + Math.floor(offset / limit)),
+        per_page: String(limit),
+        locale: `${locale.language}_${locale.region}`,
+        format_filter: 'gif',
+        content_filter: ['high', 'medium', 'low', 'off'].includes(config.rating) ? config.rating : 'high',
+    });
+    if (query.trim()) {
+        params.set('q', query.trim());
+    }
+    return `https://api.klipy.com/api/v1/${encodeURIComponent(config.apiKey)}/gifs/${endpoint}?${params}`;
+}
+
+function klipyRendition(file: UnknownRecord, sizes: string[]) {
+    for (const size of sizes) {
+        const gif = getImageRendition(getImageRendition(file, size), 'gif');
+        if (gif && typeof gif.url === 'string' && isHttpsUrl(gif.url)) {
+            return {url: gif.url, width: parseDimension(gif.width), height: parseDimension(gif.height)};
+        }
+    }
+    throw new GifRequestError('invalid_response', 'Missing KLIPY GIF rendition.');
+}
+
+function parseKlipyPage(payload: unknown, config: PickerConfig, offset: number, limit: number): GifPage {
+    if (!isRecord(payload) || payload.result !== true || !isRecord(payload.data) || !Array.isArray(payload.data.data)) {
+        throw new GifRequestError('invalid_response', 'Invalid KLIPY page.');
+    }
+
+    // Preserve result order and URLs. Reject unsupported pages instead of silently hiding entries.
+    const items = payload.data.data.map((row: unknown) => {
+        if (!isRecord(row) || !isRecord(row.file)) {
+            throw new GifRequestError('invalid_response', 'Invalid KLIPY item.');
+        }
+        const preview = klipyRendition(row.file, config.previewRendition === 'fixed_width' ? ['md', 'sm', 'xs', 'hd'] : ['sm', 'xs', 'md', 'hd']);
+        const post = klipyRendition(row.file, config.postRendition === 'downsized' ? ['md', 'hd', 'sm', 'xs'] : ['hd', 'md', 'sm', 'xs']);
+        return {
+            id: String(row.id ?? row.slug ?? post.url),
+            title: sanitizeTitle(row.title),
+            previewUrl: preview.url,
+            postUrl: post.url,
+            width: post.width || preview.width,
+            height: post.height || preview.height,
+        };
+    });
+    return {items, hasMore: items.length > 0 && payload.data.has_next === true, nextOffset: offset + limit};
+}
+
 export function fetchGifs(params: FetchGifsParams): Promise<GifPage> {
     return withTimeout(params.signal, (signal) => requestGifs({...params, signal}));
 }
 
 async function requestGifs({config, query, offset, limit = PAGE_LIMIT, signal}: FetchGifsParams): Promise<GifPage> {
     if (!config.apiKey.trim()) {
-        throw new GiphyRequestError('not_configured', 'GIPHY is not configured.');
+        throw new GifRequestError('not_configured', 'GIF search is not configured.');
     }
 
     const safeOffset = Number.isFinite(offset) && offset > 0 ? Math.floor(offset) : 0;
-    const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : PAGE_LIMIT;
-    const url = buildGiphyUrl(config, query, safeOffset, safeLimit);
+    const requestedLimit = Number.isFinite(limit) && limit >= 1 ? Math.floor(limit) : PAGE_LIMIT;
+    const safeLimit = config.provider === 'klipy' ? Math.max(8, Math.min(50, requestedLimit)) : requestedLimit;
+    const buildUrl = config.provider === 'klipy' ? buildKlipyUrl : buildGiphyUrl;
+    const url = buildUrl(config, query, safeOffset, safeLimit);
 
     let response: Response;
     try {
@@ -301,15 +358,15 @@ async function requestGifs({config, query, offset, limit = PAGE_LIMIT, signal}: 
         if (isAbortError(error)) {
             throw error;
         }
-        throw new GiphyRequestError('network', 'Could not reach GIPHY.');
+        throw new GifRequestError('network', 'Could not reach the GIF provider.');
     }
 
     if (response.status === 429) {
-        throw new GiphyRequestError('rate_limited', 'GIPHY rate limit reached.', 429);
+        throw new GifRequestError('rate_limited', 'GIF rate limit reached.', 429);
     }
 
     if (!response.ok) {
-        throw new GiphyRequestError('upstream', `GIPHY request failed (${response.status}).`, response.status);
+        throw new GifRequestError('upstream', `GIF request failed (${response.status}).`, response.status);
     }
 
     let payload: unknown;
@@ -319,11 +376,14 @@ async function requestGifs({config, query, offset, limit = PAGE_LIMIT, signal}: 
         if (isAbortError(error)) {
             throw error;
         }
-        throw new GiphyRequestError('invalid_response', 'GIPHY returned an invalid response.');
+        throw new GifRequestError('invalid_response', 'GIF provider returned an invalid response.');
     }
 
+    if (config.provider === 'klipy') {
+        return parseKlipyPage(payload, config, safeOffset, safeLimit);
+    }
     if (!isRecord(payload) || !Array.isArray(payload.data)) {
-        throw new GiphyRequestError('invalid_response', 'GIPHY returned an invalid response.');
+        throw new GifRequestError('invalid_response', 'GIF provider returned an invalid response.');
     }
 
     const items: GifItem[] = [];

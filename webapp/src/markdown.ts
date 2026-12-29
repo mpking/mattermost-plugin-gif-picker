@@ -1,5 +1,5 @@
-import type {GifItem} from './giphy';
-import {sanitizeTitle} from './giphy';
+import type {GifItem} from './provider';
+import {sanitizeTitle} from './provider';
 
 export type TextSelection = {
     start?: number;
