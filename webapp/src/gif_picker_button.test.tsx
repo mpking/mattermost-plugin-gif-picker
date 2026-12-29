@@ -489,3 +489,28 @@ test('scrolling inside the panel leaves the anchor alone and waits for explicit 
     await screen.findByRole('button', {name: 'Select Last'});
     expect(callsForPath('/gifs/trending').map((url) => url.searchParams.get('offset'))).toEqual(['0', '24', '24']);
 });
+
+test('KLIPY shows its own branding and inserts the unmodified post URL', async () => {
+    const postUrl = 'https://static.klipy.com/cat.gif?x=1&y=2';
+    const file = {hd: {gif: {url: postUrl}}, sm: {gif: {url: 'https://static.klipy.com/small.gif'}}};
+    mockApi({
+        config: () => jsonResponse({...configBody, provider: 'klipy', rating: 'high'}),
+        trending: () => jsonResponse({result: true, data: {data: [{id: 42, title: 'Cat', file}], has_next: false}}),
+    });
+    const {updateText} = renderPicker();
+    fireEvent.click(getButton());
+    const result = await screen.findByRole('button', {name: 'Select Cat'});
+    expect(screen.getByPlaceholderText('Search KLIPY')).toBeInTheDocument();
+    expect(screen.getByText('Powered by KLIPY')).toBeInTheDocument();
+    expect(screen.queryByAltText('Powered by GIPHY')).toBeNull();
+    fireEvent.click(result);
+    expect(updateText).toHaveBeenCalledWith(`![Cat](${postUrl})`);
+});
+
+test('missing KLIPY key reports the selected provider without a GIPHY request', async () => {
+    mockApi({config: () => jsonResponse({error: 'not_configured', provider: 'klipy'}, 503)});
+    renderPicker();
+    fireEvent.click(getButton());
+    await screen.findByText(/KLIPY is not configured/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+});

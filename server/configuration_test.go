@@ -60,6 +60,8 @@ func TestConfigurationDefaults(t *testing.T) {
 func TestConfigurationValidation(t *testing.T) {
 	valid := func() *configuration {
 		return &configuration{
+			Provider:         "giphy",
+			KlipyFilter:      "high",
 			GiphyAPIKey:      "key",
 			Rating:           "g",
 			Language:         "en",
@@ -79,6 +81,8 @@ func TestConfigurationValidation(t *testing.T) {
 		{name: "rating pg-13", mutate: func(c *configuration) { c.Rating = "pg-13" }, wantErr: false},
 		{name: "rating r", mutate: func(c *configuration) { c.Rating = "r" }, wantErr: false},
 		{name: "rating none", mutate: func(c *configuration) { c.Rating = "none" }, wantErr: false},
+		{name: "invalid provider", mutate: func(c *configuration) { c.Provider = "unknown" }, wantErr: true},
+		{name: "invalid KLIPY filter", mutate: func(c *configuration) { c.KlipyFilter = "pg" }, wantErr: true},
 		{name: "invalid rating", mutate: func(c *configuration) { c.Rating = "x" }, wantErr: true},
 		{name: "rating empty invalid before defaults", mutate: func(c *configuration) { c.Rating = "" }, wantErr: true},
 		{name: "language fr", mutate: func(c *configuration) { c.Language = "fr" }, wantErr: false},
@@ -204,6 +208,7 @@ func TestConfigurationAllSupportedLanguages(t *testing.T) {
 			PostRendition:    "downsized_large",
 			PreviewRendition: "fixed_width_small",
 		}
+		cfg.applyDefaults()
 		if err := cfg.validate(); err != nil {
 			t.Errorf("language %q: validate() = %v, want nil", lang, err)
 		}

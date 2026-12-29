@@ -9,15 +9,15 @@ import {
 import type {ComposerContext} from './events';
 import GifPickerPanel from './gif_picker_panel';
 import type {ConfigStatus, GifStatus} from './gif_picker_panel';
+import {buildGifInsertion} from './markdown';
+import type {TextSelection} from './markdown';
 import {
     fetchGifs,
     fetchPickerConfig,
-    GiphyRequestError,
+    GifRequestError,
     isAbortError,
-} from './giphy';
-import type {GifItem, PickerConfig} from './giphy';
-import {buildGifInsertion} from './markdown';
-import type {TextSelection} from './markdown';
+} from './provider';
+import type {GifItem, PickerConfig} from './provider';
 
 export type PostEditorDraft = ComposerContext & {
     message?: string;
@@ -29,7 +29,7 @@ export type PostEditorActionProps = {
     updateText?: (message: string) => void;
 };
 
-type ConfigErrorKind = 'not_configured' | 'error';
+type ConfigErrorKind = 'klipy_missing' | 'not_configured' | 'error';
 type LoadMoreErrorKind = 'rate_limited' | 'not_configured' | 'error';
 
 function findComposerTextbox(anchor: HTMLElement | null): HTMLTextAreaElement | null {
@@ -170,7 +170,11 @@ export default function GifPickerButton({draft, getSelectedText, updateText}: Po
             }
         }).catch((error) => {
             if (!controller.signal.aborted) {
-                setConfigErrorKind(error instanceof GiphyRequestError && error.kind === 'not_configured' ? 'not_configured' : 'error');
+                if (error instanceof GifRequestError && error.kind === 'not_configured') {
+                    setConfigErrorKind(error.provider === 'klipy' ? 'klipy_missing' : 'not_configured');
+                } else {
+                    setConfigErrorKind('error');
+                }
                 setConfigStatus('error');
             }
         }).finally(() => controllersRef.current.delete(controller));
@@ -236,7 +240,7 @@ export default function GifPickerButton({draft, getSelectedText, updateText}: Po
             if (!mountedRef.current || generation !== generationRef.current || isAbortError(error)) {
                 return;
             }
-            const nextStatus: GifStatus = error instanceof GiphyRequestError && error.kind === 'rate_limited' ? 'rate_limited' : 'error';
+            const nextStatus: GifStatus = error instanceof GifRequestError && error.kind === 'rate_limited' ? 'rate_limited' : 'error';
             setStatus(nextStatus);
         });
 
@@ -272,6 +276,9 @@ export default function GifPickerButton({draft, getSelectedText, updateText}: Po
                 return;
             }
             setItems((previous) => {
+                if (config.provider === 'klipy') {
+                    return [...previous, ...page.items];
+                }
                 const seen = new Set(previous.map((item) => item.id || item.postUrl));
                 const additions = page.items.filter((item) => {
                     const key = item.id || item.postUrl;
@@ -290,9 +297,9 @@ export default function GifPickerButton({draft, getSelectedText, updateText}: Po
             if (!mountedRef.current || generation !== generationRef.current || isAbortError(error)) {
                 return;
             }
-            if (error instanceof GiphyRequestError && error.kind === 'rate_limited') {
+            if (error instanceof GifRequestError && error.kind === 'rate_limited') {
                 setLoadMoreErrorKind('rate_limited');
-            } else if (error instanceof GiphyRequestError && error.kind === 'not_configured') {
+            } else if (error instanceof GifRequestError && error.kind === 'not_configured') {
                 setLoadMoreErrorKind('not_configured');
             } else {
                 setLoadMoreErrorKind('error');
@@ -340,12 +347,13 @@ export default function GifPickerButton({draft, getSelectedText, updateText}: Po
         }
     }, []);
 
+    const provider = config?.provider === 'klipy' || configErrorKind === 'klipy_missing' ? 'KLIPY' : 'GIPHY';
     let configErrorMessage: string | null = null;
-    if (configErrorKind === 'not_configured') {
+    if (configErrorKind === 'not_configured' || configErrorKind === 'klipy_missing') {
         configErrorMessage = intl.formatMessage({
             id: 'gifPicker.notConfigured',
-            defaultMessage: 'GIPHY is not configured. Ask a Mattermost administrator to add the API key.',
-        });
+            defaultMessage: '{provider} is not configured. Ask a Mattermost administrator to add the API key.',
+        }, {provider});
     } else if (configErrorKind === 'error') {
         configErrorMessage = intl.formatMessage({
             id: 'gifPicker.configError',
@@ -357,13 +365,13 @@ export default function GifPickerButton({draft, getSelectedText, updateText}: Po
     if (loadMoreErrorKind === 'rate_limited') {
         loadMoreErrorMessage = intl.formatMessage({
             id: 'gifPicker.rateLimited',
-            defaultMessage: 'GIPHY rate limit reached. Try again in a moment.',
-        });
+            defaultMessage: '{provider} rate limit reached. Try again in a moment.',
+        }, {provider});
     } else if (loadMoreErrorKind === 'not_configured') {
         loadMoreErrorMessage = intl.formatMessage({
             id: 'gifPicker.notConfigured',
-            defaultMessage: 'GIPHY is not configured. Ask a Mattermost administrator to add the API key.',
-        });
+            defaultMessage: '{provider} is not configured. Ask a Mattermost administrator to add the API key.',
+        }, {provider});
     } else if (loadMoreErrorKind === 'error') {
         loadMoreErrorMessage = intl.formatMessage({
             id: 'gifPicker.loadMoreError',
@@ -396,6 +404,7 @@ export default function GifPickerButton({draft, getSelectedText, updateText}: Po
             </button>
             {open && (
                 <GifPickerPanel
+                    provider={provider}
                     anchorRef={buttonRef}
                     query={query}
                     activeQuery={activeQuery}

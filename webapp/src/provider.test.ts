@@ -1,5 +1,5 @@
-import {fetchGifs, fetchPickerConfig, GiphyRequestError, sanitizeTitle} from './giphy';
-import type {PickerConfig} from './giphy';
+import {fetchGifs, fetchPickerConfig, GifRequestError, sanitizeTitle} from './provider';
+import type {PickerConfig} from './provider';
 
 import {jsonResponse} from '../tests/test_helpers';
 
@@ -77,7 +77,7 @@ describe('fetchPickerConfig', () => {
     test('maps config endpoint failures and network errors to request errors', async () => {
         fetchMock.mockResolvedValueOnce(jsonResponse({error: 'boom'}, 500));
         const upstreamError = fetchPickerConfig();
-        await expect(upstreamError).rejects.toBeInstanceOf(GiphyRequestError);
+        await expect(upstreamError).rejects.toBeInstanceOf(GifRequestError);
         await expect(upstreamError).rejects.toMatchObject({kind: 'upstream', status: 500});
 
         fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
@@ -251,4 +251,45 @@ test('times out a stalled configuration fetch and allows retry', async () => {
     } finally {
         jest.useRealTimers();
     }
+});
+
+describe('KLIPY', () => {
+    const config: PickerConfig = {...baseConfig, provider: 'klipy', apiKey: 'klipy-test', language: 'fr', rating: 'medium'};
+    const gif = (size: string) => ({gif: {url: `https://static.klipy.com/${size}.gif?original=1&v=2`, width: 320, height: 200}});
+    const item = {id: 8, title: 'Cat [GIF]', file: {hd: gif('hd'), md: gif('md'), sm: gif('sm')}};
+
+    test('uses direct page-based requests and keeps provider order, duplicates and original URLs', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse({result: true, data: {data: [item, {...item, id: 2}, item], has_next: true}}));
+        const first = await fetchGifs({config, query: ' cat & dog ', offset: 0});
+        const url = new URL(fetchMock.mock.calls[0][0]);
+        expect(url.origin + url.pathname).toBe('https://api.klipy.com/api/v1/klipy-test/gifs/search');
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+            q: 'cat & dog', page: '1', per_page: '24', locale: 'fr_FR', format_filter: 'gif', content_filter: 'medium',
+        });
+        expect(first.items.map(({id}) => id)).toEqual(['8', '2', '8']);
+        expect(first.items[0]).toMatchObject({title: 'Cat (GIF)', previewUrl: item.file.sm.gif.url, postUrl: item.file.hd.gif.url});
+        expect(first.hasMore).toBe(true);
+        fetchMock.mockResolvedValueOnce(jsonResponse({result: true, data: {data: [item], has_next: false}}));
+        const second = await fetchGifs({config, query: 'cat & dog', offset: first.nextOffset});
+        expect(new URL(fetchMock.mock.calls[1][0]).searchParams.get('page')).toBe('2');
+        expect(second.hasMore).toBe(false);
+    });
+
+    test('supports trending, size options and rate limits', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse({result: true, data: {data: [item], has_next: false}}));
+        const page = await fetchGifs({config: {...config, previewRendition: 'fixed_width', postRendition: 'downsized'}, query: '', offset: 0});
+        const url = new URL(fetchMock.mock.calls[0][0]);
+        expect(url.pathname).toBe('/api/v1/klipy-test/gifs/trending');
+        expect(url.searchParams.has('q')).toBe(false);
+        expect(page.items[0]).toMatchObject({previewUrl: item.file.md.gif.url, postUrl: item.file.md.gif.url});
+        fetchMock.mockResolvedValueOnce(jsonResponse({}, 429));
+        await expect(fetchGifs({config, query: '', offset: 0})).rejects.toMatchObject({kind: 'rate_limited'});
+    });
+
+    test('rejects unsupported pages and unknown providers', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse({result: true, data: {data: [item, {file: {}}]}}));
+        await expect(fetchGifs({config, query: '', offset: 0})).rejects.toMatchObject({kind: 'invalid_response'});
+        fetchMock.mockResolvedValueOnce(jsonResponse({...config, provider: 'unknown'}));
+        await expect(fetchPickerConfig()).rejects.toMatchObject({kind: 'invalid_response'});
+    });
 });

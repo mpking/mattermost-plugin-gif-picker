@@ -10,11 +10,12 @@
   "gifPicker.item.label": "Select {title}",
   "gifPicker.loadMore": "Load more",
   "gifPicker.loadMoreError": "Couldn't load more GIFs.",
+  "gifPicker.klipyAttribution": "Powered by KLIPY",
   "gifPicker.loading": "Loading GIFs",
   "gifPicker.loadingMore": "Loading more GIFs…",
-  "gifPicker.notConfigured": "GIPHY is not configured. Ask a Mattermost administrator to add the API key.",
-  "gifPicker.rateLimited": "GIPHY rate limit reached. Try again in a moment.",
+  "gifPicker.notConfigured": "{provider} is not configured. Ask a Mattermost administrator to add the API key.",
+  "gifPicker.rateLimited": "{provider} rate limit reached. Try again in a moment.",
   "gifPicker.retry": "Try again",
-  "gifPicker.search.label": "Search GIPHY",
-  "gifPicker.search.placeholder": "Search GIPHY"
+  "gifPicker.search.label": "Search {provider}",
+  "gifPicker.search.placeholder": "Search {provider}"
 }

@@ -21,6 +21,9 @@ var supportedLanguages = map[string]bool{
 }
 
 type configuration struct {
+	Provider         string
+	KlipyAPIKey      string
+	KlipyFilter      string
 	GiphyAPIKey      string
 	Rating           string
 	Language         string
@@ -34,6 +37,12 @@ func (c *configuration) Clone() *configuration {
 }
 
 func (c *configuration) applyDefaults() {
+	if c.Provider == "" {
+		c.Provider = "giphy"
+	}
+	if c.KlipyFilter == "" {
+		c.KlipyFilter = "high"
+	}
 	if c.Rating == "" {
 		c.Rating = "g"
 	}
@@ -49,6 +58,16 @@ func (c *configuration) applyDefaults() {
 }
 
 func (c *configuration) validate() error {
+	switch c.Provider {
+	case "giphy", "klipy":
+	default:
+		return errors.New("Provider must be giphy or klipy")
+	}
+	switch c.KlipyFilter {
+	case "high", "medium", "low", "off":
+	default:
+		return errors.New("KlipyFilter must be high, medium, low or off")
+	}
 	switch c.Rating {
 	case "g", "pg", "pg-13", "r", "none":
 	default:
@@ -102,6 +121,7 @@ func (p *Plugin) OnConfigurationChange() error {
 		return errors.Wrap(err, "failed to load plugin configuration")
 	}
 	cfg.applyDefaults()
+	cfg.KlipyAPIKey = strings.TrimSpace(cfg.KlipyAPIKey)
 	cfg.GiphyAPIKey = strings.TrimSpace(cfg.GiphyAPIKey)
 	if err := cfg.validate(); err != nil {
 		return err

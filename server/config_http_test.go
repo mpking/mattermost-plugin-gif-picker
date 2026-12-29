@@ -184,3 +184,40 @@ func TestHandleConfigFollowsConfigurationReload(t *testing.T) {
 		t.Fatalf("status after key cleared = %d, want 503", rec.Code)
 	}
 }
+
+func TestWebProviderSwitch(t *testing.T) {
+	api := &fakePluginAPI{cfg: &configuration{GiphyAPIKey: "mobile-key", KlipyAPIKey: "  web-key  ", Provider: "klipy"}}
+	p := newPluginWithAPI(api)
+	get := func() *httptest.ResponseRecorder {
+		t.Helper()
+		if err := p.OnConfigurationChange(); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+		req.Header.Set("Mattermost-User-Id", "u")
+		rec := httptest.NewRecorder()
+		p.handleConfig(rec, req)
+		return rec
+	}
+	rec := get()
+	var cfg configResponse
+	if json.Unmarshal(rec.Body.Bytes(), &cfg) != nil || cfg.Provider != "klipy" || cfg.APIKey != "web-key" || cfg.Rating != "high" || strings.Contains(rec.Body.String(), "mobile-key") || p.giphyClient() == nil {
+		t.Fatal("incorrect KLIPY configuration or missing mobile client")
+	}
+	api.cfg.KlipyAPIKey = ""
+	rec = get()
+	if rec.Code != 503 || strings.Contains(rec.Body.String(), "mobile-key") || !strings.Contains(rec.Body.String(), "klipy") {
+		t.Fatal("missing KLIPY key must not fall back")
+	}
+	api.cfg.KlipyAPIKey = "web-key"
+	api.cfg.Provider = ""
+	rec = get()
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "web-key") || !strings.Contains(rec.Body.String(), "mobile-key") {
+		t.Fatal("expected GIPHY default")
+	}
+	api.cfg.Provider = "klipy"
+	api.cfg.GiphyAPIKey = ""
+	if get().Code != 200 || p.giphyClient() != nil {
+		t.Fatal("KLIPY key must not enable server-side requests")
+	}
+}
